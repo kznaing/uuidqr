@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UUID QR Code PDF Generator</title>
+  <!-- Libraries: jsPDF for exact physical mm/cm PDF generation, qrcode-generator for QR matrices -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --border: #dce1e8;
+      --text: #1a202c;
+      --muted: #5a6578;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --danger: #dc2626;
+      --radius: 10px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+      padding: 24px;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    header {
+      margin-bottom: 20px;
+    }
+
+    header h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    header p {
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .banner-error {
+      display: none;
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: var(--danger);
+      padding: 12px 16px;
+      border-radius: var(--radius);
+      margin-bottom: 16px;
+      font-size: 0.9rem;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    @media (max-width: 880px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+    }
+
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field label {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    select,
+    input[type="number"] {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.92rem;
+      color: var(--text);
+      background: #fff;
+      transition: border-color 0.15s;
+    }
+
+    select:focus,
+    input[type="number"]:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
+
+    .checkbox-field {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      user-select: none;
+      font-size: 0.9rem;
+      font-weight: 500;
+    }
+
+    .checkbox-field input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .summary-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px 12px;
+      font-size: 0.85rem;
+    }
+
+    .summary-item span {
+      display: block;
+      color: var(--muted);
+      font-size: 0.76rem;
+    }
+
+    .summary-item strong {
+      font-size: 0.98rem;
+      color: var(--text);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 11px 16px;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, opacity 0.15s;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+      width: 100%;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--primary-hover);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-secondary {
+      background: #eef2f6;
+      color: var(--text);
+      padding: 6px 12px;
+      font-size: 0.82rem;
+    }
+
+    .btn-secondary:hover {
+      background: #e2e8f0;
+    }
+
+    .preview-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+      gap: 12px;
+    }
+
+    .preview-header h2 {
+      font-size: 1rem;
+      font-weight: 600;
+    }
+
+    .preview-stage {
+      background: #e9edf3;
+      border-radius: 8px;
+      padding: 20px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 520px;
+      overflow: auto;
+    }
+
+    #previewCanvas {
+      background: #fff;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+      max-width: 100%;
+      height: auto;
+    }
+
+    .warning-text {
+      color: var(--danger);
+      font-size: 0.84rem;
+      font-weight: 500;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>UUID QR Code PDF Generator</h1>
+      <p>Generate printable PDF sheets of unique UUID v4 QR codes with exact physical dimensions.</p>
+    </header>
+
+    <div id="libError" class="banner-error">
+      Required libraries (jsPDF or qrcode-generator) failed to load. Please check your internet connection and reload the page.
+    </div>
+
+    <div class="layout">
+      <!-- Controls Panel -->
+      <div class="card controls">
+        <div class="row-2">
+          <div class="field">
+            <label for="paperSize">Paper Size</label>
+            <select id="paperSize">
+              <option value="a4" selected>A4 (210 × 297 mm)</option>
+              <option value="a5">A5 (148 × 210 mm)</option>
+              <option value="a3">A3 (297 × 420 mm)</option>
+              <option value="letter">Letter (215.9 × 279.4 mm)</option>
+              <option value="legal">Legal (215.9 × 355.6 mm)</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="orientation">Orientation</label>
+            <select id="orientation">
+              <option value="portrait" selected>Portrait</option>
+              <option value="landscape">Landscape</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="qrSizePreset">QR Code Size</label>
+          <select id="qrSizePreset">
+            <option value="1.5">1.5 × 1.5 cm</option>
+            <option value="2" selected>2 × 2 cm</option>
+            <option value="2.5">2.5 × 2.5 cm</option>
+            <option value="3">3 × 3 cm</option>
+            <option value="4">4 × 4 cm</option>
+            <option value="5">5 × 5 cm</option>
+            <option value="custom">Custom (cm)...</option>
+          </select>
+        </div>
+
+        <div id="customSizeWrap" class="field hidden">
+          <label for="customQrSize">Custom QR Size (cm)</label>
+          <input id="customQrSize" type="number" min="1" max="15" step="0.1" value="2.2" />
+        </div>
+
+        <div class="row-2">
+          <div class="field">
+            <label for="marginMm">Page Margin (mm)</label>
+            <input id="marginMm" type="number" min="0" max="40" step="1" value="10" />
+          </div>
+          <div class="field">
+            <label for="gapMm">Cell Gap (mm)</label>
+            <input id="gapMm" type="number" min="0" max="30" step="0.5" value="4" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="idFormat">UUID / Label Format</label>
+          <select id="idFormat">
+            <option value="full" selected>Full UUID (36 chars, 2-line label)</option>
+            <option value="base64url">Compact Base64url UUID (22 chars, 1-line)</option>
+            <option value="short-label">Full UUID QR + 8-char Label (1-line)</option>
+            <option value="nanoid">NanoID (12 chars, 1-line)</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="pageCount">Number of Pages</label>
+          <input id="pageCount" type="number" min="1" max="50" step="1" value="1" />
+        </div>
+
+        <label class="checkbox-field">
+          <input id="showUuidText" type="checkbox" checked />
+          Show ID text below QR
+        </label>
+
+        <label class="checkbox-field">
+          <input id="showCutGuides" type="checkbox" checked />
+          Include dashed cut guides
+        </label>
+
+        <div class="summary-box">
+          <div class="summary-item">
+            <span>Grid (Cols × Rows)</span>
+            <strong id="summaryGrid">—</strong>
+          </div>
+          <div class="summary-item">
+            <span>QRs per Page</span>
+            <strong id="summaryPerPage">—</strong>
+          </div>
+          <div class="summary-item">
+            <span>Total Pages</span>
+            <strong id="summaryPages">—</strong>
+          </div>
+          <div class="summary-item">
+            <span>Total Unique UUIDs</span>
+            <strong id="summaryTotal">—</strong>
+          </div>
+        </div>
+
+        <div id="fitWarning" class="warning-text hidden">
+          QR code size + margins exceed the selected paper dimensions.
+        </div>
+
+        <button id="generateBtn" class="btn btn-primary" type="button">
+          Generate &amp; Download PDF
+        </button>
+      </div>
+
+      <!-- Live Preview Panel -->
+      <div class="card">
+        <div class="preview-header">
+          <h2>Page 1 Preview</h2>
+          <button id="refreshPreviewBtn" class="btn btn-secondary" type="button">
+            Regenerate Sample UUIDs
+          </button>
+        </div>
+        <div class="preview-stage">
+          <canvas id="previewCanvas"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const PAPER_SIZES = {
+      a4: { width: 210, height: 297 },
+      a5: { width: 148, height: 210 },
+      a3: { width: 297, height: 420 },
+      letter: { width: 215.9, height: 279.4 },
+      legal: { width: 215.9, height: 355.6 }
+    };
+
+    const ID_FORMATS = {
+      full: { maxChars: 18, lines: 2 },
+      base64url: { maxChars: 22, lines: 1 },
+      "short-label": { maxChars: 8, lines: 1 },
+      nanoid: { maxChars: 12, lines: 1 }
+    };
+
+    // Lookalike-free NanoID alphabet (excludes _, -, 0, 1, I, L, O, i, l, o)
+    const NANOID_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz";
+
+    const PT_TO_MM = 0.352778;
+
+    const els = {
+      libError: document.getElementById("libError"),
+      paperSize: document.getElementById("paperSize"),
+      orientation: document.getElementById("orientation"),
+      qrSizePreset: document.getElementById("qrSizePreset"),
+      customSizeWrap: document.getElementById("customSizeWrap"),
+      customQrSize: document.getElementById("customQrSize"),
+      marginMm: document.getElementById("marginMm"),
+      gapMm: document.getElementById("gapMm"),
+      idFormat: document.getElementById("idFormat"),
+      pageCount: document.getElementById("pageCount"),
+      showUuidText: document.getElementById("showUuidText"),
+      showCutGuides: document.getElementById("showCutGuides"),
+      summaryGrid: document.getElementById("summaryGrid"),
+      summaryPerPage: document.getElementById("summaryPerPage"),
+      summaryPages: document.getElementById("summaryPages"),
+      summaryTotal: document.getElementById("summaryTotal"),
+      fitWarning: document.getElementById("fitWarning"),
+      generateBtn: document.getElementById("generateBtn"),
+      refreshPreviewBtn: document.getElementById("refreshPreviewBtn"),
+      previewCanvas: document.getElementById("previewCanvas")
+    };
+
+    let previewIds = [];
+
+    function generateUuidV4Bytes() {
+      const bytes = new Uint8Array(16);
+      crypto.getRandomValues(bytes);
+      bytes[6] = (bytes[6] & 0x0f) | 0x40;
+      bytes[8] = (bytes[8] & 0x3f) | 0x80;
+      return bytes;
+    }
+
+    function formatUuidFromBytes(bytes) {
+      const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0"));
+      return `${hex.slice(0, 4).join("")}-${hex.slice(4, 6).join("")}-${hex.slice(6, 8).join("")}-${hex.slice(8, 10).join("")}-${hex.slice(10, 16).join("")}`;
+    }
+
+    function uuidBytesToBase64Url(bytes) {
+      let binary = "";
+      for (let i = 0; i < bytes.length; i++) {
+        binary += String.fromCharCode(bytes[i]);
+      }
+      return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    }
+
+    function generateNanoId(length = 12) {
+      let id = "";
+      const alphaLen = NANOID_ALPHABET.length;
+      const limit = Math.floor(256 / alphaLen) * alphaLen; // Avoid modulo bias
+      while (id.length < length) {
+        const bytes = new Uint8Array(length - id.length);
+        crypto.getRandomValues(bytes);
+        for (let i = 0; i < bytes.length && id.length < length; i++) {
+          if (bytes[i] < limit) {
+            id += NANOID_ALPHABET[bytes[i] % alphaLen];
+          }
+        }
+      }
+      return id;
+    }
+
+    function generateIdEntry(format) {
+      if (format === "nanoid") {
+        const nid = generateNanoId(12);
+        return { qrValue: nid, labelLines: [nid] };
+      }
+      const bytes = generateUuidV4Bytes();
+      if (format === "base64url") {
+        const b64 = uuidBytesToBase64Url(bytes);
+        return { qrValue: b64, labelLines: [b64] };
+      }
+      const uuid = formatUuidFromBytes(bytes);
+      if (format === "short-label") {
+        return { qrValue: uuid, labelLines: [uuid.slice(0, 8)] };
+      }
+      return { qrValue: uuid, labelLines: [uuid.slice(0, 18), uuid.slice(18)] };
+    }
+
+    function createQrMatrix(text) {
+      const qr = qrcode(0, "M");
+      qr.addData(text);
+      qr.make();
+      return qr;
+    }
+
+    function getConfig() {
+      const paperKey = els.paperSize.value;
+      const base = PAPER_SIZES[paperKey];
+      const orientation = els.orientation.value;
+      const pageWidthMm = orientation === "portrait" ? base.width : base.height;
+      const pageHeightMm = orientation === "portrait" ? base.height : base.width;
+
+      const qrSizeCm =
+        els.qrSizePreset.value === "custom"
+          ? Math.max(1, Math.min(15, parseFloat(els.customQrSize.value) || 2))
+          : parseFloat(els.qrSizePreset.value);
+
+      const qrSizeMm = qrSizeCm * 10;
+      const marginMm = Math.max(0, parseFloat(els.marginMm.value) || 0);
+      const gapMm = Math.max(0, parseFloat(els.gapMm.value) || 0);
+      const idFormat = els.idFormat.value;
+      const formatMeta = ID_FORMATS[idFormat] || ID_FORMATS.full;
+      const pageCount = Math.max(1, Math.min(50, parseInt(els.pageCount.value, 10) || 1));
+      const showUuidText = els.showUuidText.checked;
+      const showCutGuides = els.showCutGuides.checked;
+
+      // Courier character width is ~0.6 * fontSizePt; fit maxChars within 94% of qrSizeMm
+      const fontSizePt = Math.min(
+        8.5,
+        Math.max(3.5, (qrSizeMm * 0.94) / (formatMeta.maxChars * 0.6 * PT_TO_MM))
+      );
+      const lineHeightMm = fontSizePt * PT_TO_MM * 1.25;
+      const textTopPadMm = 1.2;
+      const labelHeightMm = showUuidText ? textTopPadMm + lineHeightMm * formatMeta.lines + 0.6 : 0;
+
+      const cellWidthMm = qrSizeMm;
+      const cellHeightMm = qrSizeMm + labelHeightMm;
+
+      const usableWidth = pageWidthMm - 2 * marginMm;
+      const usableHeight = pageHeightMm - 2 * marginMm;
+
+      const cols = usableWidth >= cellWidthMm
+        ? Math.floor((usableWidth + gapMm) / (cellWidthMm + gapMm))
+        : 0;
+      const rows = usableHeight >= cellHeightMm
+        ? Math.floor((usableHeight + gapMm) / (cellHeightMm + gapMm))
+        : 0;
+
+      const gridWidthMm = cols > 0 ? cols * cellWidthMm + (cols - 1) * gapMm : 0;
+      const gridHeightMm = rows > 0 ? rows * cellHeightMm + (rows - 1) * gapMm : 0;
+
+      const startXMm = (pageWidthMm - gridWidthMm) / 2;
+      const startYMm = (pageHeightMm - gridHeightMm) / 2;
+
+      return {
+        paperKey,
+        orientation,
+        pageWidthMm,
+        pageHeightMm,
+        qrSizeCm,
+        qrSizeMm,
+        marginMm,
+        gapMm,
+        idFormat,
+        pageCount,
+        showUuidText,
+        showCutGuides,
+        fontSizePt,
+        lineHeightMm,
+        textTopPadMm,
+        cellWidthMm,
+        cellHeightMm,
+        cols,
+        rows,
+        perPage: cols * rows,
+        startXMm,
+        startYMm
+      };
+    }
+
+    function ensurePreviewIds(count, format) {
+      while (previewIds.length < count) {
+        previewIds.push(generateIdEntry(format));
+      }
+      if (previewIds.length > count) {
+        previewIds.length = count;
+      }
+    }
+
+    function renderPreview(cfg) {
+      const canvas = els.previewCanvas;
+      const ctx = canvas.getContext("2d");
+      const maxPreviewPx = 560;
+      const scale = maxPreviewPx / Math.max(cfg.pageWidthMm, cfg.pageHeightMm);
+      const dpr = window.devicePixelRatio || 1;
+
+      const displayW = Math.round(cfg.pageWidthMm * scale);
+      const displayH = Math.round(cfg.pageHeightMm * scale);
+
+      canvas.width = displayW * dpr;
+      canvas.height = displayH * dpr;
+      canvas.style.width = `${displayW}px`;
+      canvas.style.height = `${displayH}px`;
+
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, displayW, displayH);
+
+      // Subtle margin guide on preview
+      ctx.save();
+      ctx.strokeStyle = "#e2e8f0";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(
+        cfg.marginMm * scale,
+        cfg.marginMm * scale,
+        (cfg.pageWidthMm - 2 * cfg.marginMm) * scale,
+        (cfg.pageHeightMm - 2 * cfg.marginMm) * scale
+      );
+      ctx.restore();
+
+      if (cfg.perPage === 0) return;
+
+      ensurePreviewIds(cfg.perPage, cfg.idFormat);
+
+      let idx = 0;
+      for (let r = 0; r < cfg.rows; r++) {
+        for (let c = 0; c < cfg.cols; c++) {
+          const entry = previewIds[idx++];
+          const cellX = cfg.startXMm + c * (cfg.cellWidthMm + cfg.gapMm);
+          const cellY = cfg.startYMm + r * (cfg.cellHeightMm + cfg.gapMm);
+
+          // Cut guide
+          if (cfg.showCutGuides) {
+            const pad = cfg.gapMm / 2;
+            ctx.save();
+            ctx.strokeStyle = "#94a3b8";
+            ctx.lineWidth = 0.75;
+            ctx.setLineDash([3, 3]);
+            ctx.strokeRect(
+              (cellX - pad) * scale,
+              (cellY - pad) * scale,
+              (cfg.cellWidthMm + pad * 2) * scale,
+              (cfg.cellHeightMm + pad * 2) * scale
+            );
+            ctx.restore();
+          }
+
+          // QR matrix
+          const qr = createQrMatrix(entry.qrValue);
+          const count = qr.getModuleCount();
+          const modSizePx = (cfg.qrSizeMm * scale) / count;
+          const qrX = cellX * scale;
+          const qrY = cellY * scale;
+
+          ctx.fillStyle = "#000000";
+          for (let row = 0; row < count; row++) {
+            for (let col = 0; col < count; col++) {
+              if (qr.isDark(row, col)) {
+                ctx.fillRect(
+                  qrX + col * modSizePx,
+                  qrY + row * modSizePx,
+                  Math.ceil(modSizePx * 100) / 100,
+                  Math.ceil(modSizePx * 100) / 100
+                );
+              }
+            }
+          }
+
+          // ID label text below QR
+          if (cfg.showUuidText) {
+            const fontPx = cfg.fontSizePt * PT_TO_MM * scale;
+            const centerX = (cellX + cfg.cellWidthMm / 2) * scale;
+            const textBaseY = (cellY + cfg.qrSizeMm + cfg.textTopPadMm) * scale + fontPx * 0.85;
+
+            ctx.fillStyle = "#111827";
+            ctx.font = `${fontPx}px "Courier New", Courier, monospace`;
+            ctx.textAlign = "center";
+            entry.labelLines.forEach((line, lineIdx) => {
+              ctx.fillText(line, centerX, textBaseY + lineIdx * cfg.lineHeightMm * scale);
+            });
+          }
+        }
+      }
+    }
+
+    function updateUI() {
+      const libsReady = typeof window.jspdf !== "undefined" && typeof window.qrcode !== "undefined";
+      els.libError.style.display = libsReady ? "none" : "block";
+
+      els.customSizeWrap.classList.toggle("hidden", els.qrSizePreset.value !== "custom");
+
+      const cfg = getConfig();
+      const canFit = cfg.perPage > 0;
+
+      els.summaryGrid.textContent = canFit ? `${cfg.cols} × ${cfg.rows}` : "0 × 0";
+      els.summaryPerPage.textContent = cfg.perPage;
+      els.summaryPages.textContent = cfg.pageCount;
+      els.summaryTotal.textContent = cfg.perPage * cfg.pageCount;
+
+      els.fitWarning.classList.toggle("hidden", canFit);
+      els.generateBtn.disabled = !libsReady || !canFit;
+
+      if (libsReady) {
+        renderPreview(cfg);
+      }
+    }
+
+    function generatePDF() {
+      const cfg = getConfig();
+      if (cfg.perPage === 0) return;
+
+      const originalText = els.generateBtn.textContent;
+      els.generateBtn.disabled = true;
+      els.generateBtn.textContent = "Generating PDF...";
+
+      setTimeout(() => {
+        try {
+          const { jsPDF } = window.jspdf;
+          const doc = new jsPDF({
+            orientation: cfg.orientation,
+            unit: "mm",
+            format: cfg.paperKey
+          });
+
+          for (let p = 0; p < cfg.pageCount; p++) {
+            if (p > 0) {
+              doc.addPage(cfg.paperKey, cfg.orientation);
+            }
+
+            for (let r = 0; r < cfg.rows; r++) {
+              for (let c = 0; c < cfg.cols; c++) {
+                const entry = generateIdEntry(cfg.idFormat);
+                const cellX = cfg.startXMm + c * (cfg.cellWidthMm + cfg.gapMm);
+                const cellY = cfg.startYMm + r * (cfg.cellHeightMm + cfg.gapMm);
+
+                // Cut guides
+                if (cfg.showCutGuides) {
+                  const pad = cfg.gapMm / 2;
+                  doc.setDrawColor(175, 175, 175);
+                  doc.setLineWidth(0.2);
+                  doc.setLineDashPattern([1.5, 1.5], 0);
+                  doc.rect(
+                    cellX - pad,
+                    cellY - pad,
+                    cfg.cellWidthMm + pad * 2,
+                    cfg.cellHeightMm + pad * 2,
+                    "S"
+                  );
+                }
+
+                // Vector QR code modules
+                const qr = createQrMatrix(entry.qrValue);
+                const count = qr.getModuleCount();
+                const modSize = cfg.qrSizeMm / count;
+
+                doc.setFillColor(0, 0, 0);
+                for (let row = 0; row < count; row++) {
+                  for (let col = 0; col < count; col++) {
+                    if (qr.isDark(row, col)) {
+                      doc.rect(
+                        cellX + col * modSize,
+                        cellY + row * modSize,
+                        modSize,
+                        modSize,
+                        "F"
+                      );
+                    }
+                  }
+                }
+
+                // ID label text below QR
+                if (cfg.showUuidText) {
+                  const centerX = cellX + cfg.cellWidthMm / 2;
+                  const firstLineY = cellY + cfg.qrSizeMm + cfg.textTopPadMm + cfg.fontSizePt * PT_TO_MM * 0.85;
+
+                  doc.setFont("courier", "normal");
+                  doc.setFontSize(cfg.fontSizePt);
+                  doc.setTextColor(20, 20, 20);
+                  entry.labelLines.forEach((line, lineIdx) => {
+                    doc.text(line, centerX, firstLineY + lineIdx * cfg.lineHeightMm, { align: "center" });
+                  });
+                }
+              }
+            }
+          }
+
+          const filename = `uuid-qr-${cfg.idFormat}-${cfg.paperKey}-${cfg.qrSizeCm}cm-${cfg.pageCount}p.pdf`;
+          doc.save(filename);
+        } finally {
+          els.generateBtn.disabled = false;
+          els.generateBtn.textContent = originalText;
+        }
+      }, 20);
+    }
+
+    // Event Listeners
+    [
+      els.paperSize,
+      els.orientation,
+      els.qrSizePreset,
+      els.customQrSize,
+      els.marginMm,
+      els.gapMm,
+      els.pageCount,
+      els.showUuidText,
+      els.showCutGuides
+    ].forEach((el) => {
+      el.addEventListener("input", updateUI);
+      el.addEventListener("change", updateUI);
+    });
+
+    els.idFormat.addEventListener("change", () => {
+      previewIds = [];
+      updateUI();
+    });
+
+    els.refreshPreviewBtn.addEventListener("click", () => {
+      previewIds = [];
+      updateUI();
+    });
+
+    els.generateBtn.addEventListener("click", generatePDF);
+
+    // Initialize
+    updateUI();
+  </script>
+</body>
+</html>
